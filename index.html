@@ -1,68 +1,32 @@
 <!doctype html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Afa Oracle</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="icon-180.png">
-<meta name="theme-color" content="#0f0d0b">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Afa">
-<meta name="claude:search" content="A yes or no oracle. Ask a question, tap the screen, and receive a random binary answer: 1 for yes, 0 for no. A large single digit on a calm, dark or light screen.">
-<style>
-:root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f1e8;--fg:#1d1a16;--mute:#6f675b;--accent:#9a5b13}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#0f0d0b;--fg:#f1eade;--mute:#a59b8b;--accent:#e0a24a}}
-:root[data-theme="dark"]{color-scheme:dark;--bg:#0f0d0b;--fg:#f1eade;--mute:#a59b8b;--accent:#e0a24a}
-html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--fg);font-family:Georgia,serif}
-body{display:flex;align-items:center;justify-content:center;overflow:hidden}
-button{all:unset;display:block;border-radius:50%;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none}
-html,body{overscroll-behavior:none}
-button:focus-visible{outline:2px solid var(--accent);outline-offset:-6px}
-#s{--d:min(68vw,40vh);width:var(--d);height:var(--d);perspective:900px;display:block;margin:0}
-#t,#c,.f{display:block;width:100%;height:100%}
-#c{position:relative;transform-style:preserve-3d}
-.f{position:absolute;inset:0;box-sizing:border-box;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:calc(var(--d)*.55);font-weight:bold;color:#3b1f0b;text-shadow:0 2px 1px #e8c08a;background:radial-gradient(circle at 35% 30%,rgba(255,225,170,.35),transparent 60%,rgba(40,18,4,.4)),repeating-radial-gradient(ellipse 140% 90% at 30% 120%,#a8682f 0 7px,#8a4f1f 9px 11px,#b5773a 14px 19px);border:calc(var(--d)*.045) ridge #7a451c;box-shadow:inset 0 0 18px rgba(40,18,4,.55);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.b{transform:rotateY(180deg)}
-#w{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>I-Fa</title>
+  <meta name="description" content="A yes or no oracle. Ask a question and toss the coin: 1 means yes, 0 means no.">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f5f1e8" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#0f0d0b" media="(prefers-color-scheme: dark)">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="I-Fa">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<button id="b" aria-label="Toss the coin">
-<span id="s" aria-hidden="true"><span id="t"><span id="c"><span class="f">1</span><span class="f b">0</span></span></span></span>
-</button>
-<span id="w" aria-live="polite"></span>
-<script>
-const b=document.getElementById('b'),t=document.getElementById('t'),c=document.getElementById('c'),w=document.getElementById('w');
-let busy=false,angle=0;
-const rand=(a,z)=>a+crypto.getRandomValues(new Uint32Array(1))[0]/4294967296*(z-a);
-if(window.crypto&&crypto.getRandomValues){angle=rand(0,1)<.5?0:180;c.style.transform=`rotateY(${angle}deg)`;}
-b.onclick=()=>{
-  if(busy)return;
-  if(!window.crypto||!crypto.getRandomValues){w.textContent='Secure randomness unavailable';return;}
-  busy=true;w.textContent='';
-  const r=crypto.getRandomValues(new Uint8Array(1))[0]&1;
-  const from=angle,time=rand(1400,3400);
-  angle=Math.ceil(angle/360)*360+360*Math.floor(rand(4,13))+(r?0:180);
-  c.style.transform=`rotateY(${angle}deg)`;
-  if(c.animate){
-    const steps=Array.from({length:8},(_,i)=>rand(.2,1.8)*(1-i/10));
-    const total=steps.reduce((a,v)=>a+v,0);
-    let done=0;
-    const frames=[{transform:`rotateY(${from}deg)`,offset:0}];
-    steps.forEach((v,i)=>{done+=v;frames.push({transform:`rotateY(${i===7?angle:from+(angle-from)*done/total}deg)`,offset:(i+1)/8});});
-    c.animate(frames,{duration:time});
-    const peak=rand(.4,.6);
-    t.animate([{transform:'translate(0,0) rotate(0deg) scale(1)',easing:'ease-out'},{transform:`translate(${rand(-10,10)}vw,${-rand(8,22)}vh) rotate(${rand(-30,30)}deg) scale(${rand(1.05,1.25)})`,offset:peak,easing:'ease-in'},{transform:'translate(0,0) rotate(0deg) scale(1)',offset:.86},{transform:`translateY(${-rand(1,4)}vh)`,offset:.93},{transform:'translate(0,0)'}],{duration:time});
-  }
-  setTimeout(()=>{
-    w.textContent=r?'Yes':'No';busy=false;
-    if(navigator.vibrate)navigator.vibrate(30);
-  },c.animate?time:0);
-};
-if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-</script>
+  <button id="toss" type="button" aria-label="Toss the coin">
+    <span id="stage" aria-hidden="true">
+      <span id="flight">
+        <span id="coin">
+          <span class="face">1</span>
+          <span class="face back">0</span>
+        </span>
+      </span>
+    </span>
+  </button>
+  <span id="result" aria-live="polite"></span>
+  <script src="app.js"></script>
 </body>
 </html>

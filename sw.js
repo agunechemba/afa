@@ -1,5 +1,43 @@
-const C='afa-v2';
-const F=['./','index.html','manifest.webmanifest','icon-180.png','icon-192.png','icon-512.png','maskable-512.png'];
-self.addEventListener('install',e=>e.waitUntil(caches.open(C).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));
-self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('afa-')&&n!==C).map(n=>caches.delete(n)))).then(()=>self.clients.claim())));
-self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request)));});
+'use strict';
+
+// Change the version number whenever any file changes.
+const CACHE = 'ifa-v4';
+const FILES = [
+  './', 'styles.css', 'app.js', 'manifest.webmanifest',
+  'icon-180.png', 'icon-192.png', 'icon-512.png', 'maskable-512.png'
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE)
+      .then((cache) => cache.addAll(FILES.map((file) => new Request(file, { cache: 'reload' }))))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys()
+      .then((names) => Promise.all(names
+        .filter((name) => /^(afa|ifa)-/.test(name) && name !== CACHE)
+        .map((name) => caches.delete(name))))
+      .then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Both "folder/" and "folder/index.html" open the cached app page.
+  const home = new URL('./', self.location).pathname;
+  const isHome = request.mode === 'navigate' &&
+    (url.pathname === home || url.pathname === home + 'index.html');
+
+  event.respondWith(
+    caches.open(CACHE)
+      .then((cache) => cache.match(isHome ? './' : request, { ignoreSearch: true }))
+      .then((cached) => cached || fetch(request))
+  );
+});
