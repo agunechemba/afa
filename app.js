@@ -14,8 +14,7 @@ const IDLE_MS = 6000; // one full turn
 // Random number from min (inclusive) to max (exclusive).
 const between = (min, max) =>
   min + crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * (max - min);
-// The slight tilt keeps the coin's edge in view.
-const turn = (degrees) => `rotateX(12deg) rotateY(${degrees}deg)`;
+const turn = (degrees) => `rotateY(${degrees}deg)`;
 
 // Thin discs stacked between the two faces make the coin's thickness.
 const LAYERS = 24;
