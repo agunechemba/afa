@@ -1,7 +1,7 @@
 'use strict';
 
 // Change the version number whenever any file changes.
-const CACHE = 'ifa-v6';
+const CACHE = 'ifa-v8';
 const FILES = [
   './', 'styles.css', 'app.js', 'manifest.webmanifest',
   'icon-180.png', 'icon-192.png', 'icon-512.png', 'maskable-512.png'

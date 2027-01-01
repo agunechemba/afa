@@ -16,7 +16,7 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <button id="toss" type="button" aria-label="Toss the coin">
+  <button id="toss" type="button" aria-label="Press and hold to cast the coin">
     <span id="stage" aria-hidden="true">
       <span id="flight">
         <span id="coin">
@@ -26,6 +26,17 @@
       </span>
     </span>
   </button>
+  <div id="cue" aria-hidden="true">
+    <svg class="hand" viewBox="0 0 64 72">
+      <ellipse class="ripple" cx="27" cy="10" rx="16" ry="7"/>
+      <path class="finger" d="M21 12a6 6 0 0 1 12 0v22l3-2a5 5 0 0 1 7 2a5 5 0 0 1 8 1a5 5 0 0 1 7 5v12q0 18-19 18q-13 0-19-10L9 45a5.5 5.5 0 0 1 8-6l4 4z"/>
+    </svg>
+    <svg class="glass" viewBox="0 0 64 72">
+      <path d="M16 8h32M16 64h32M20 8c0 18 12 20 12 28s-12 10-12 28M44 8c0 18-12 20-12 28s12 10 12 28"/>
+      <path class="sand" d="M23 62q9-18 18 0z"/>
+    </svg>
+    <span id="bar"><span id="fill"></span></span>
+  </div>
   <span id="result" aria-live="polite"></span>
   <script src="app.js"></script>
 </body>

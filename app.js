@@ -4,9 +4,16 @@ const button = document.getElementById('toss');
 const flight = document.getElementById('flight');
 const coin = document.getElementById('coin');
 const result = document.getElementById('result');
+const fill = document.getElementById('fill');
 const secure = Boolean(window.crypto && crypto.getRandomValues);
 
-let busy = false;
+const HOLD_MS = 800;
+const REST_MS = 3 * 60 * 1000;
+const STORE = 'ifa-rest';
+
+let busy = false; // casting or resting
+let heldSince = null;
+let holdTimer = null;
 let angle = 0;
 let idle = null; // slow spin before the first toss
 const IDLE_MS = 6000; // one full turn
@@ -52,12 +59,12 @@ function animateToss(from, to, duration) {
 }
 
 function toss() {
-  if (busy) return;
   if (!secure) {
     result.textContent = 'Secure randomness unavailable';
     return;
   }
   busy = true;
+  show('casting');
   result.textContent = '';
 
   const yes = (crypto.getRandomValues(new Uint8Array(1))[0] & 1) === 1;
@@ -71,26 +78,106 @@ function toss() {
   const duration = coin.animate ? between(1400, 3400) : 0;
   angle = Math.ceil(angle / 360) * 360 + 360 * Math.floor(between(4, 13)) + (yes ? 0 : 180);
   coin.style.transform = turn(angle);
+  // Saved at once, so closing or reloading does not skip the rest.
+  const until = Date.now() + duration + REST_MS;
+  try {
+    localStorage.setItem(STORE, JSON.stringify({ yes, until }));
+  } catch (error) { /* storage blocked: the rest lasts until reload */ }
   if (coin.animate) animateToss(from, angle, duration);
 
   setTimeout(() => {
     result.textContent = yes ? 'Yes' : 'No';
-    busy = false;
+    rest(until);
     if (navigator.vibrate) navigator.vibrate(30);
   }, duration);
 }
 
-if (secure) {
+// The picture cue under the coin follows this state.
+function show(state) {
+  document.body.dataset.state = state;
+}
+
+// Slow spin while waiting for a question.
+function startIdle() {
+  if (!coin.animate) return;
+  idle = coin.animate(
+    [{ transform: turn(angle) }, { transform: turn(angle + 360) }],
+    { duration: IDLE_MS, iterations: Infinity }
+  );
+}
+
+// Count down, then wake the coin for the next question.
+function rest(until) {
+  const left = Math.ceil(Math.min(until - Date.now(), REST_MS) / 1000);
+  if (left <= 0) {
+    busy = false;
+    result.textContent = '';
+    show('ready');
+    startIdle();
+    return;
+  }
+  show('resting');
+  fill.style.transform = `scaleX(${Math.min(1, (until - Date.now()) / REST_MS)})`;
+  setTimeout(() => rest(until), 500);
+}
+
+function startHold() {
+  if (busy || heldSince !== null) return;
+  heldSince = performance.now();
+  button.classList.add('holding');
+  fill.style.transform = '';
+  show('holding');
+  holdTimer = setTimeout(() => show('release'), HOLD_MS);
+}
+
+// A release casts the coin only after a full hold.
+function endHold(cast) {
+  if (heldSince === null) return;
+  const held = performance.now() - heldSince;
+  heldSince = null;
+  clearTimeout(holdTimer);
+  button.classList.remove('holding');
+  if (cast && held >= HOLD_MS) toss();
+  else show('ready');
+}
+
+const isCastKey = (event) => event.key === 'Enter' || event.key === ' ';
+
+button.addEventListener('pointerdown', (event) => {
+  if (event.button !== 0) return;
+  button.setPointerCapture(event.pointerId);
+  startHold();
+});
+button.addEventListener('pointerup', () => endHold(true));
+button.addEventListener('pointercancel', () => endHold(false));
+button.addEventListener('blur', () => endHold(false));
+button.addEventListener('contextmenu', (event) => event.preventDefault());
+button.addEventListener('keydown', (event) => {
+  if (!isCastKey(event)) return;
+  event.preventDefault();
+  if (!event.repeat) startHold();
+});
+button.addEventListener('keyup', (event) => {
+  if (isCastKey(event)) endHold(true);
+});
+
+let saved = null;
+try {
+  saved = JSON.parse(localStorage.getItem(STORE));
+} catch (error) { /* nothing saved */ }
+const left = saved ? saved.until - Date.now() : 0;
+
+if (left > 0 && left <= REST_MS + 5000) {
+  busy = true;
+  angle = saved.yes ? 0 : 180;
+  coin.style.transform = turn(angle);
+  result.textContent = saved.yes ? 'Yes' : 'No';
+  rest(saved.until);
+} else if (secure) {
   angle = between(0, 1) < 0.5 ? 0 : 180;
   coin.style.transform = turn(angle);
-  if (coin.animate) {
-    idle = coin.animate(
-      [{ transform: turn(angle) }, { transform: turn(angle + 360) }],
-      { duration: IDLE_MS, iterations: Infinity }
-    );
-  }
+  startIdle();
 }
-button.addEventListener('click', toss);
 
 // Offline support needs https or localhost.
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

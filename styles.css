@@ -29,7 +29,7 @@ button {
   display: block;
   border-radius: 50%;
   cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -84,6 +84,49 @@ button:focus-visible {
 .back {
   clip-path: polygon(2.0% 50.0%, 2.9% 55.3%, 2.6% 60.8%, 5.5% 65.6%, 7.6% 70.4%, 11.4% 74.3%, 12.3% 80.1%, 16.5% 83.5%, 19.5% 88.2%, 24.1% 91.3%, 29.0% 93.5%, 33.6% 96.8%, 39.4% 96.2%, 44.6% 97.6%, 50.0% 97.5%, 55.5% 98.6%, 60.5% 95.9%, 65.6% 94.5%, 71.3% 94.2%, 75.5% 90.6%, 80.2% 87.8%, 84.9% 84.9%, 87.3% 79.8%, 91.1% 75.8%, 94.3% 71.3%, 97.1% 66.5%, 97.0% 60.7%, 97.2% 55.3%, 97.1% 50.0%, 99.0% 44.5%, 98.4% 39.0%, 96.3% 33.8%, 93.9% 28.9%, 91.9% 23.7%, 87.9% 19.8%, 83.4% 16.6%, 80.5% 11.7%, 76.3% 8.1%, 70.9% 6.6%, 65.5% 5.6%, 60.6% 3.7%, 55.3% 3.1%, 50.0% 2.6%, 44.6% 2.1%, 39.5% 3.9%, 33.9% 4.1%, 28.5% 5.4%, 24.6% 9.5%, 20.0% 12.4%, 14.7% 14.7%, 12.8% 20.4%, 9.6% 24.6%, 6.1% 28.8%, 5.6% 34.5%, 3.1% 39.3%, 0.5% 44.4%);
   transform: rotateY(180deg) translateZ(calc(var(--depth) / 2 + .5px));
+}
+#cue {
+  position: absolute;
+  bottom: 6vh;
+  left: 0;
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  pointer-events: none;
+}
+#cue svg { width: 64px; height: 72px; overflow: visible; }
+.finger { fill: var(--fg); animation: press 2.6s ease-in-out infinite; }
+.ripple { fill: none; stroke: var(--accent); stroke-width: 2.5; transform-origin: 27px 10px; animation: ripple 2.6s ease-out infinite; }
+.glass { display: none; fill: none; stroke: var(--fg); stroke-width: 4; stroke-linecap: round; }
+.glass .sand { fill: var(--accent); stroke: none; }
+#bar { width: 120px; height: 8px; border: 2px solid var(--accent); border-radius: 6px; overflow: hidden; visibility: hidden; }
+#fill { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+
+/* Finger stays down while the bar fills. */
+[data-state="holding"] .finger { animation: none; translate: 0 -6px; }
+[data-state="holding"] .ripple { animation: ripple .8s linear infinite; }
+[data-state="holding"] #bar, [data-state="release"] #bar, [data-state="resting"] #bar { visibility: visible; }
+[data-state="holding"] #fill { animation: fill .8s linear both; }
+/* Bar full: the finger springs away to show "let go". */
+[data-state="release"] .finger { animation: lift .6s ease-out infinite; }
+[data-state="release"] .ripple { animation: none; opacity: 0; }
+[data-state="casting"] #cue { visibility: hidden; }
+[data-state="resting"] .hand { display: none; }
+[data-state="resting"] .glass { display: block; }
+[data-state="resting"] #stage { opacity: .6; }
+
+@keyframes press { 0%, 15% { translate: 0 10px; } 30%, 75% { translate: 0 -6px; } 90%, 100% { translate: 0 10px; } }
+@keyframes ripple { 0%, 28% { opacity: 0; scale: .4; } 40% { opacity: 1; } 75%, 100% { opacity: 0; scale: 1.7; } }
+@keyframes lift { from { translate: 0 -6px; } to { translate: 0 16px; } }
+@keyframes fill { from { transform: scaleX(0); } }
+
+#stage {
+  transition: scale .8s ease-out;
+}
+.holding #stage {
+  scale: 1.08;
 }
 #result {
   position: absolute;
