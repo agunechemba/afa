@@ -15,37 +15,56 @@ let busy = false; // casting or resting
 let heldSince = null;
 let holdTimer = null;
 let angle = 0;
-let idle = null; // slow spin before the first toss
-const IDLE_MS = 6000; // one full turn
+let frame = 0; // current animation frame request
+const IDLE_MS = 6000; // one full turn while waiting
 
 // Random number from min (inclusive) to max (exclusive).
 const between = (min, max) =>
   min + crypto.getRandomValues(new Uint32Array(1))[0] / 2 ** 32 * (max - min);
-const turn = (degrees) => `rotateY(${degrees}deg)`;
-
-// Thin discs stacked between the two faces make the coin's thickness.
+// The coin is drawn with flat 2D transforms. Stacked 3D layers flicker on many phones.
+const faces = coin.querySelectorAll('.face');
+const edges = [];
 const LAYERS = 24;
 for (let i = 0; i < LAYERS; i++) {
-  const layer = document.createElement('span');
-  layer.className = 'edge';
-  layer.style.transform = `translateZ(calc(var(--depth) * ${i / (LAYERS - 1) - 0.5}))`;
-  coin.append(layer);
+  const edge = document.createElement('span');
+  edge.className = 'edge';
+  coin.append(edge);
+  edges.push(edge);
 }
-coin.style.transform = turn(0);
 
-// Spin the coin at an uneven pace and throw it into the air.
-function animateToss(from, to, duration) {
-  const steps = Array.from({ length: 8 }, (_, i) => between(0.2, 1.8) * (1 - i / 10));
-  const total = steps.reduce((sum, step) => sum + step, 0);
-  let done = 0;
-  const frames = [{ transform: turn(from), offset: 0 }];
-  steps.forEach((step, i) => {
-    done += step;
-    const degrees = i === steps.length - 1 ? to : from + (to - from) * done / total;
-    frames.push({ transform: turn(degrees), offset: (i + 1) / steps.length });
+function render(degrees) {
+  const radians = degrees * Math.PI / 180;
+  const sin = Math.sin(radians);
+  const cos = Math.cos(radians);
+  const depth = coin.offsetWidth * 0.1;
+  // Never thinner than a sliver, so the edge stays solid side-on.
+  const width = (cos < 0 ? -1 : 1) * Math.max(Math.abs(cos), 0.02);
+  edges.forEach((edge, i) => {
+    const x = (i / (LAYERS - 1) - 0.5) * depth * sin;
+    edge.style.transform = `translateX(${x}px) scaleX(${width})`;
   });
-  coin.animate(frames, { duration });
+  faces.forEach((face, i) => {
+    const side = i === 0 ? 1 : -1;
+    face.style.visibility = cos * side > 0 ? 'visible' : 'hidden';
+    face.style.transform = `translateX(${side * sin * depth / 2}px) scaleX(${Math.abs(cos)})`;
+  });
+}
 
+// Run draw(elapsed) on every screen refresh for as long as it returns true.
+function spin(draw) {
+  cancelAnimationFrame(frame);
+  let start = null;
+  const tick = (now) => {
+    if (start === null) start = now;
+    if (draw(now - start)) frame = requestAnimationFrame(tick);
+  };
+  frame = requestAnimationFrame(tick);
+}
+
+window.addEventListener('resize', () => render(angle));
+
+// Throw the coin into the air.
+function animateThrow(duration) {
   const rest = 'translate(0, 0) rotate(0deg) scale(1)';
   const peak = `translate(${between(-10, 10)}vw, ${-between(8, 22)}vh) ` +
     `rotate(${between(-30, 30)}deg) scale(${between(1.05, 1.25)})`;
@@ -68,22 +87,24 @@ function toss() {
   result.textContent = '';
 
   const yes = (crypto.getRandomValues(new Uint8Array(1))[0] & 1) === 1;
-  // Carry on from wherever the slow spin has reached.
-  if (idle) {
-    angle += 360 * ((idle.currentTime || 0) % IDLE_MS) / IDLE_MS;
-    idle.cancel();
-    idle = null;
-  }
   const from = angle;
-  const duration = coin.animate ? between(1400, 3400) : 0;
-  angle = Math.ceil(angle / 360) * 360 + 360 * Math.floor(between(4, 13)) + (yes ? 0 : 180);
-  coin.style.transform = turn(angle);
+  const duration = between(2200, 3400);
+  // Few enough turns that a phone screen can show each one smoothly.
+  const target = Math.ceil(from / 360) * 360 + 360 * Math.floor(between(3, 7)) + (yes ? 0 : 180);
+  const curve = between(0.85, 1.15); // varies where the spin is fastest
+  angle = target;
+  spin((elapsed) => {
+    const p = Math.min(elapsed / duration, 1);
+    const eased = (1 - Math.cos(Math.PI * p ** curve)) / 2;
+    render(p < 1 ? from + (target - from) * eased : target);
+    return p < 1;
+  });
+  if (flight.animate) animateThrow(duration);
   // Saved at once, so closing or reloading does not skip the rest.
   const until = Date.now() + duration + REST_MS;
   try {
     localStorage.setItem(STORE, JSON.stringify({ yes, until }));
   } catch (error) { /* storage blocked: the rest lasts until reload */ }
-  if (coin.animate) animateToss(from, angle, duration);
 
   setTimeout(() => {
     result.textContent = yes ? 'Yes' : 'No';
@@ -99,11 +120,12 @@ function show(state) {
 
 // Slow spin while waiting for a question.
 function startIdle() {
-  if (!coin.animate) return;
-  idle = coin.animate(
-    [{ transform: turn(angle) }, { transform: turn(angle + 360) }],
-    { duration: IDLE_MS, iterations: Infinity }
-  );
+  const from = angle;
+  spin((elapsed) => {
+    angle = from + 360 * elapsed / IDLE_MS;
+    render(angle);
+    return true;
+  });
 }
 
 // Count down, then wake the coin for the next question.
@@ -170,12 +192,12 @@ const left = saved ? saved.until - Date.now() : 0;
 if (left > 0 && left <= REST_MS + 5000) {
   busy = true;
   angle = saved.yes ? 0 : 180;
-  coin.style.transform = turn(angle);
+  render(angle);
   result.textContent = saved.yes ? 'Yes' : 'No';
   rest(saved.until);
 } else if (secure) {
   angle = between(0, 1) < 0.5 ? 0 : 180;
-  coin.style.transform = turn(angle);
+  render(angle);
   startIdle();
 }
 
